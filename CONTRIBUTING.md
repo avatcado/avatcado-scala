@@ -14,7 +14,9 @@ export AVATCADO_CORE_REPOSITORY="$PWD/.build/core"
 
 The verifier checks the binary, its POM and the parent POM against [the public checksums](tests/core.sha256) before adding them to a new local repository. Use a fresh output directory for each run. After an approved release, use `python3 -B scripts/verify_core.py --central --out .build/core` to stage those same three files from Maven Central. Update the checksums only from an independently reviewed release record. Never derive them from the download being checked.
 
-CI accepts `AVATCADO_JVM_CORE_REVISION` as a public 40-character lowercase commit ID from `avatcado/avatcado-java` before publication. Leave it unset to test Maven Central. Both paths use the same file pins. No account or credentials are required. The job checks the core in the gateway and the exact binary copied to the candidate artifacts. A missing or mismatched file blocks the build.
+CI accepts `AVATCADO_JVM_CORE_REVISION` as a public 40-character lowercase commit ID from `avatcado/avatcado-java` before publication. Leave it unset to test Maven Central. Both paths use the same file pins. No account or credentials are required.
+
+The **Verify JVM core** job prepares just the parent POM, core POM and JAR once per run. Each JDK job downloads that run's verified files, rechecks all three pins in a fresh repository and only then starts sbt. The jobs run one at a time to limit requests to Maven Central. The gateway and the exact binary copied to the distribution get a separate check. A missing or mismatched file blocks the build. Rerun the full workflow to prepare a new handoff for a new attempt.
 
 ## Build and verify
 

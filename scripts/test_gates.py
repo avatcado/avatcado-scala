@@ -76,6 +76,42 @@ class CoreInputTest(unittest.TestCase):
             verify_core.stage(self.output)
         verify_core.verify_repository(self.output)
 
+    def test_only_one_core_build_and_an_independent_check_before_sbt(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        build, _, matrix = workflow.partition("\n  test:\n")
+        self.assertIn("name: Verify JVM core", build)
+        self.assertIn("needs: core", matrix)
+        self.assertNotIn("mvn ", matrix)
+        self.assertNotIn("--central", matrix)
+        artifact = "verified-jvm-core-${{ github.run_id }}-${{ github.run_attempt }}"
+        self.assertIn(artifact, build)
+        self.assertIn(artifact, matrix)
+        self.assertIn("digest-mismatch: error", matrix)
+        recheck = matrix.index('verify_core.py --source "$RUNNER_TEMP/core-download"')
+        self.assertLess(matrix.index("actions/download-artifact@"), recheck)
+        self.assertLess(recheck, matrix.index("scripts/sbt "))
+
+    def test_downloaded_core_needs_all_three_pins_and_a_fresh_repository(self):
+        verify_core.stage(self.output, self.repo)
+        (self.output / "extra.jar").write_bytes(b"untrusted")
+        fresh = self.root / "job"
+        verify_core.stage(fresh, self.output)
+        self.assertEqual(
+            {path.relative_to(fresh).as_posix() for path in fresh.rglob("*") if path.is_file()},
+            set(verify_core.FILES),
+        )
+        with self.assertRaises(RuntimeError):
+            verify_core.stage(fresh, self.output)
+        for relative in verify_core.FILES:
+            with self.subTest(relative=relative):
+                artifact = self.output / relative
+                saved = artifact.read_bytes()
+                artifact.unlink()
+                with self.assertRaises(RuntimeError):
+                    verify_core.stage(self.root / "incomplete", self.output)
+                self.assertFalse((self.root / "incomplete").exists())
+                artifact.write_bytes(saved)
+
     def test_unexpected_gateway_artifacts_and_mutable_paths_fail(self):
         jar = self.repo / verify_core.BINARY
         extra = jar.parent / "avatcado-jvm-core-0.1.1.jar"
