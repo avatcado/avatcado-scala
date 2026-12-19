@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0
+
 - Added all 14 validation, rates, queue and webhook operations with typed Scala results.
 - Added cancellation for active HTTP requests and retries through the JVM core.
 - Added local webhook verification, synthetic tests, an offline checkout and a Cats Effect example.
