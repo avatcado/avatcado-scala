@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["sbt"],
+  "dependencyDashboard": true,
+  "packageRules": [
+    {
+      "matchPackageNames": ["com.avatcado:avatcado-jvm-core"],
+      "groupName": "Avatcado JVM core compatibility"
+    }
+  ]
+}
