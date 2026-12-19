@@ -8,11 +8,12 @@ Validate VAT, Australian GST and EORI numbers, get VAT rates, submit checks for 
 
 ## Install
 
-The **0.1.0 candidate** targets Scala 3 on JDK 17 or newer. It is built with Scala 3.3.8 LTS. Clean consumers have passed on Scala 3.3.8 and 3.8.4 with JDK 21. Maven Central publication has not been verified. See [the build guide](CONTRIBUTING.md) to use the local candidate.
+The **0.1.0 candidate** targets Scala 3 on JDK 17 or newer. It is built with Scala 3.3.8 LTS. Clean consumers have passed on Scala 3.3.8 and 3.8.4 with JDK 21. Publication to the Avatcado Maven repository is pending. See [the build guide](CONTRIBUTING.md) to use the local candidate.
 
-Add the library to `build.sbt`.
+After publication, add the resolver and library to `build.sbt`. The repository is public and requires no credentials.
 
 ```scala
+resolvers += "Avatcado" at "https://www.avatcado.com/maven"
 libraryDependencies += "com.avatcado" %% "avatcado-scala" % "0.1.0"
 ```
 
@@ -85,7 +86,7 @@ Match `WebhookEvent.Test`, `Completed`, `Failed` and `BatchCompleted`. Use the s
 
 Use `AvatcadoMock` to queue `valid()`, `invalid()`, `malformed()` or `unavailable()` answers for VAT and EORI numbers. For other endpoints use `respond(method, path, HttpReply.json(status, body))`. Call `verify()` at the end of the scenario to fail on missing or unexpected attempts.
 
-The Scala 0.1.0 candidate depends on `com.avatcado:avatcado-jvm-core:0.1.0`. Its public models remain independent of Java, Kotlin, Spring and effect frameworks. Only promote a core version after all supported clients pass. The first release has no verified earlier registry baseline.
+The Scala 0.1.0 candidate depends on `com.avatcado:avatcado-jvm-core:0.1.0`. The client and JVM core resolve from the Avatcado repository. Standard Scala and Jackson dependencies come from Maven Central. Its public models remain independent of Java, Kotlin, Spring and effect frameworks. Only promote a core version after all supported clients pass. The first release has no verified earlier registry baseline.
 
 Patch releases preserve existing signatures. Additive features use minor releases. Breaking changes require an explicit migration guide and a major release after 1.0, or a minor release before 1.0. Announce deprecations with a replacement and keep the old API through at least one later minor version before removing it at a documented breaking boundary.
 

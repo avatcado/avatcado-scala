@@ -12,7 +12,7 @@ else
   if [ -z "${AVATCADO_CORE_REPOSITORY:-}" ]; then
     export AVATCADO_CORE_REPOSITORY="$build/core"
     if [ ! -d "$AVATCADO_CORE_REPOSITORY" ]; then
-      python3 -B "$root/scripts/verify_core.py" --central --out "$AVATCADO_CORE_REPOSITORY"
+      python3 -B "$root/scripts/verify_core.py" --avatcado --out "$AVATCADO_CORE_REPOSITORY"
     fi
   fi
   python3 -B "$root/scripts/verify_core.py" --repository "$AVATCADO_CORE_REPOSITORY"

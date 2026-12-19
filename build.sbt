@@ -16,9 +16,9 @@ name := "avatcado-scala"
 description := "Official Avatcado Scala client for VAT, GST, EORI, rates and signed webhooks"
 
 val coreVersion = "0.1.0"
-resolvers ++= sys.env.get("AVATCADO_CORE_REPOSITORY").map { path =>
+resolvers += sys.env.get("AVATCADO_CORE_REPOSITORY").map { path =>
   "Avatcado local core" at file(path).toURI.toString
-}.toSeq
+}.getOrElse("Avatcado" at "https://www.avatcado.com/maven")
 libraryDependencies ++= Seq(
   "com.avatcado" % "avatcado-jvm-core" % coreVersion,
   "org.scalameta" %% "munit" % "1.3.6" % Test

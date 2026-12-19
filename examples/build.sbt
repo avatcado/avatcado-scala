@@ -2,9 +2,9 @@ ThisBuild / scalaVersion := "3.3.8"
 ThisBuild / crossScalaVersions := Seq("3.3.8", "3.8.4")
 ThisBuild / Compile / run / fork := true
 ThisBuild / scalacOptions ++= Seq("-release:17", "-deprecation", "-unchecked", "-feature", "-Werror")
-ThisBuild / resolvers ++= sys.env.get("AVATCADO_CANDIDATE_REPOSITORY").map { path =>
+ThisBuild / resolvers += sys.env.get("AVATCADO_CANDIDATE_REPOSITORY").map { path =>
   "Avatcado local candidates" at file(path).toURI.toString
-}.toSeq
+}.getOrElse("Avatcado" at "https://www.avatcado.com/maven")
 
 val client = "com.avatcado" %% "avatcado-scala" % "0.1.0"
 lazy val checkout = project.in(file("checkout"))
