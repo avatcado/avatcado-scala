@@ -1,5 +1,7 @@
 # Avatcado for Scala
 
+<img src="https://www.avatcado.com/logo-512.png" width="64" height="64" alt="" />
+
 [![CI](https://github.com/avatcado/avatcado-scala/actions/workflows/ci.yml/badge.svg)](https://github.com/avatcado/avatcado-scala/actions/workflows/ci.yml) ![Scala 3](https://img.shields.io/badge/Scala-3-126544) [![MIT](https://img.shields.io/badge/license-MIT-126544)](LICENSE)
 
 Validate VAT, Australian GST and EORI numbers, get VAT rates, submit checks for delivery and verify incoming webhooks. Scala case classes and enums model the response. HTTP operations return `Future[Either[AvatcadoError, Response[A, M]]]`. A completed check with `valid = false` is a `Right`.
