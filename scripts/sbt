@@ -1,0 +1,43 @@
+#!/bin/sh
+# Project-local launcher for CI and contributors without sbt on PATH.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+build="$root/.build"
+launcher="$build/sbt-launch.jar"
+mkdir -p "$build"
+# Verify the core before launching sbt or resolving application dependencies.
+if [ -n "${AVATCADO_CANDIDATE_REPOSITORY:-}" ]; then
+  python3 -B "$root/scripts/verify_core.py" --repository "$AVATCADO_CANDIDATE_REPOSITORY"
+else
+  if [ -z "${AVATCADO_CORE_REPOSITORY:-}" ]; then
+    export AVATCADO_CORE_REPOSITORY="$build/core"
+    if [ ! -d "$AVATCADO_CORE_REPOSITORY" ]; then
+      python3 -B "$root/scripts/verify_core.py" --central --out "$AVATCADO_CORE_REPOSITORY"
+    fi
+  fi
+  python3 -B "$root/scripts/verify_core.py" --repository "$AVATCADO_CORE_REPOSITORY"
+fi
+if [ ! -f "$launcher" ]; then
+  curl --proto '=https' --fail --silent --show-error \
+    https://repo.maven.apache.org/maven2/org/scala-sbt/sbt-launch/1.12.4/sbt-launch-1.12.4.jar \
+    --output "$launcher"
+fi
+printf '%s  %s\n' 45eb459f46b234ccdfe4a16c6863dc5a793ac5f71acc2412a2b2b5b176461104 "$launcher" | shasum -a 256 -c -
+repositories=$(mktemp "$build/repositories.XXXXXX")
+trap 'rm -f "$repositories"' EXIT
+{
+  printf '%s\n' '[repositories]'
+  if [ -n "${AVATCADO_CANDIDATE_REPOSITORY:-}" ]; then
+    printf 'candidates: file://%s/\n' "$AVATCADO_CANDIDATE_REPOSITORY"
+  elif [ -n "${AVATCADO_CORE_REPOSITORY:-}" ]; then
+    printf 'core: file://%s/\n' "$AVATCADO_CORE_REPOSITORY"
+  fi
+  printf '%s\n' 'central: https://repo.maven.apache.org/maven2/'
+} > "$repositories"
+export COURSIER_CACHE="$build/coursier/cache"
+export COURSIER_CONFIG_DIR="$build/coursier"
+java -XX:ActiveProcessorCount=4 -Xmx960m -Dsbt.server.autostart=false \
+  -Dsbt.supershell=false -Dsbt.log.noformat=true -Dsbt.override.build.repos=true \
+  -Dsbt.repository.config="$repositories" -Dsbt.global.base="$build/sbt" \
+  -Dsbt.boot.directory="$build/boot" -Dsbt.ivy.home="$build/ivy" \
+  -Dsbt.coursier.home="$build/coursier" -jar "$launcher" "$@"

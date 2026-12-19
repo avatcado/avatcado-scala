@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+import hashlib
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from unittest.mock import patch
+from zipfile import BadZipFile, ZipFile
+
+import verify_core
+from verify_package import (
+    MODULE,
+    PREFIX,
+    ROOT,
+    VERSION,
+    bundle,
+    verify_jar,
+    verify_reports,
+)
+
+
+class CoreInputTest(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.repo = self.root / "repository"
+        self.output = self.root / "verified"
+        catalog = {}
+        for relative in verify_core.FILES:
+            data = f"synthetic {relative}".encode()
+            artifact = self.repo / relative
+            artifact.parent.mkdir(parents=True, exist_ok=True)
+            artifact.write_bytes(data)
+            catalog[relative] = hashlib.sha256(data).hexdigest()
+        approved = patch.object(verify_core, "pins", return_value=catalog)
+        approved.start()
+        self.addCleanup(approved.stop)
+
+    def test_digest_required_before_staging_or_using_a_gateway(self):
+        verify_core.stage(self.output, self.repo)
+        verify_core.verify_repository(self.output)
+        jar = self.output / verify_core.BINARY
+        verify_core.verify_gateway(jar.parent)
+        jar.write_bytes(b"modified")
+        with self.assertRaises(RuntimeError):
+            verify_core.verify_gateway(jar.parent)
+        with self.assertRaises(RuntimeError):
+            verify_core.verify_repository(self.output)
+
+    def test_bad_sources_never_produce_a_repository(self):
+        for relative in verify_core.FILES:
+            artifact = self.repo / relative
+            saved = artifact.read_bytes()
+            artifact.write_bytes(b"modified")
+            with self.assertRaises(RuntimeError):
+                verify_core.stage(self.output, self.repo)
+            self.assertFalse(self.output.exists())
+            artifact.write_bytes(saved)
+        jar = self.repo / verify_core.BINARY
+        copied = self.root / "untrusted.jar"
+        jar.rename(copied)
+        jar.symlink_to(copied)
+        with self.assertRaises(RuntimeError):
+            verify_core.stage(self.output, self.repo)
+
+    def test_registry_mode_requires_the_same_independent_checks(self):
+        with patch.object(verify_core, "download", return_value=b"unexpected"):
+            with self.assertRaises(RuntimeError):
+                verify_core.stage(self.output)
+            self.assertFalse(self.output.exists())
+        with patch.object(
+            verify_core, "download", side_effect=lambda name: (self.repo / name).read_bytes()
+        ):
+            verify_core.stage(self.output)
+        verify_core.verify_repository(self.output)
+
+    def test_unexpected_gateway_artifacts_and_mutable_paths_fail(self):
+        jar = self.repo / verify_core.BINARY
+        extra = jar.parent / "avatcado-jvm-core-0.1.1.jar"
+        extra.write_bytes(jar.read_bytes())
+        with self.assertRaises(RuntimeError):
+            verify_core.verify_gateway(jar.parent)
+        alias = self.root / "core.jar"
+        alias.symlink_to(jar)
+        with self.assertRaises(RuntimeError):
+            verify_core.verify_binary(alias)
+
+
+class Evidence(unittest.TestCase):
+    def test_maven_layout_only_and_reproducible_archive(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            repo = root / "repo"
+            folder = repo / "com/avatcado" / MODULE / VERSION
+            folder.mkdir(parents=True)
+            names = []
+            for suffix in (".jar", ".pom", "-sources.jar", "-javadoc.jar"):
+                artifact = folder / (PREFIX + suffix)
+                artifact.write_bytes(suffix.encode())
+                names.append(artifact.relative_to(repo).as_posix())
+            first = bundle(repo, root / "one")
+            second = bundle(repo, root / "two")
+            self.assertEqual(first.name, "avatcado-scala-0.1.0.zip")
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            with ZipFile(first) as archive:
+                self.assertEqual(archive.namelist(), sorted(names))
+            (folder / "extra.jar").write_bytes(b"unexpected")
+            with self.assertRaises(RuntimeError):
+                bundle(repo, root / "three")
+
+    def test_readme_matches_compiled_checkout(self):
+        source = (ROOT / "examples/checkout/src/main/scala/Checkout.scala").read_text()
+        example = source.split("\nobject Checkout:")[0].strip()
+        self.assertIn("```scala\n" + example + "\n```", (ROOT / "README.md").read_text())
+
+    def test_substituted_response_checks(self):
+        with tempfile.TemporaryDirectory() as work:
+            for name in ("ClientSuite", "ContractSuite", "ResponseSuite"):
+                suite = ET.Element("testsuite", errors="0", failures="0", skipped="0", tests="60")
+                for index in range(60):
+                    ET.SubElement(suite, "testcase", name=f"substitute-{index}")
+                report = Path(work) / f"TEST-com.avatcado.scalasdk.{name}.xml"
+                ET.ElementTree(suite).write(report)
+            with self.assertRaisesRegex(RuntimeError, "Response"):
+                verify_reports(Path(work))
+
+    def test_missing_suite(self):
+        with tempfile.TemporaryDirectory() as work:
+            with self.assertRaises(FileNotFoundError):
+                verify_reports(Path(work))
+
+    def test_skipped_test(self):
+        with tempfile.TemporaryDirectory() as work:
+            report = Path(work) / "TEST-com.avatcado.scalasdk.ClientSuite.xml"
+            report.write_text('<testsuite errors="0" failures="0" skipped="1" tests="9"/>')
+            with self.assertRaises(RuntimeError):
+                verify_reports(Path(work))
+
+    def test_corrupt_or_empty_jar(self):
+        with tempfile.TemporaryDirectory() as work:
+            jar = Path(work) / "client.jar"
+            jar.write_bytes(b"damaged")
+            with self.assertRaises(BadZipFile):
+                verify_jar(jar, [])
+            with ZipFile(jar, "w"):
+                pass
+            with self.assertRaises(RuntimeError):
+                verify_jar(jar, ["AvatcadoClient.class"])
+
+
+if __name__ == "__main__":
+    unittest.main()
