@@ -5,7 +5,8 @@ ThisBuild / homepage := Some(url("https://github.com/avatcado/avatcado-scala"))
 ThisBuild / licenses := List("MIT" -> url("https://opensource.org/licenses/MIT"))
 ThisBuild / scmInfo := Some(ScmInfo(
   url("https://github.com/avatcado/avatcado-scala"),
-  "scm:git:https://github.com/avatcado/avatcado-scala.git"
+  "scm:git:https://github.com/avatcado/avatcado-scala.git",
+  Some("scm:git:ssh://git@github.com/avatcado/avatcado-scala.git")
 ))
 ThisBuild / developers := List(Developer("avatcado", "Remco de Jongh", "", url("https://www.avatcado.com")))
 ThisBuild / pomIncludeRepository := (_ => false)

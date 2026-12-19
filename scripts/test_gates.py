@@ -16,6 +16,7 @@ from verify_package import (
     bundle,
     verify_jar,
     verify_reports,
+    verify_scm,
 )
 
 
@@ -88,6 +89,42 @@ class CoreInputTest(unittest.TestCase):
 
 
 class Evidence(unittest.TestCase):
+    def test_scm_requires_one_exact_repository_and_both_connections(self):
+        project = ET.fromstring("""
+            <project xmlns="http://maven.apache.org/POM/4.0.0">
+              <scm>
+                <url>https://github.com/avatcado/avatcado-scala</url>
+                <connection>scm:git:https://github.com/avatcado/avatcado-scala.git</connection>
+                <developerConnection>scm:git:ssh://git@github.com/avatcado/avatcado-scala.git</developerConnection>
+              </scm>
+            </project>
+        """)
+        verify_scm(project)
+        for field in ("url", "connection", "developerConnection"):
+            for change in ("missing", "empty", "wrong project", "duplicate", "wrong namespace"):
+                with self.subTest(field=field, change=change):
+                    candidate = ET.fromstring(ET.tostring(project))
+                    scm = candidate.find("{*}scm")
+                    element = scm.find("{*}" + field)
+                    if change == "missing":
+                        scm.remove(element)
+                    elif change == "empty":
+                        element.text = ""
+                    elif change == "wrong project":
+                        element.text = element.text.replace("avatcado-scala", "other")
+                    elif change == "duplicate":
+                        scm.append(element)
+                    else:
+                        element.tag = "{urn:other}" + field
+                    with self.assertRaisesRegex(RuntimeError, field):
+                        verify_scm(candidate)
+        project.append(project[0])
+        with self.assertRaisesRegex(RuntimeError, "SCM"):
+            verify_scm(project)
+        project.clear()
+        with self.assertRaisesRegex(RuntimeError, "SCM"):
+            verify_scm(project)
+
     def test_maven_layout_only_and_reproducible_archive(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

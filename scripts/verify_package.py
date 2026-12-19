@@ -54,6 +54,24 @@ def core_repository():
     return Path(os.environ.get("AVATCADO_CORE_REPOSITORY") or ROOT / ".build/core")
 
 
+def verify_scm(descriptor):
+    """Require the published POM to identify the reviewed source repository."""
+    namespace = "{http://maven.apache.org/POM/4.0.0}"
+    blocks = descriptor.findall("{*}scm")
+    if len(blocks) != 1 or blocks[0].tag != namespace + "scm":
+        raise RuntimeError("Expected one Maven SCM declaration")
+    repository = "https://github.com/avatcado/avatcado-scala"
+    expected = {
+        "url": repository,
+        "connection": f"scm:git:{repository}.git",
+        "developerConnection": "scm:git:ssh://git@github.com/avatcado/avatcado-scala.git",
+    }
+    for field, value in expected.items():
+        nodes = blocks[0].findall("{*}" + field)
+        if len(nodes) != 1 or nodes[0].tag != namespace + field or len(nodes[0]) or nodes[0].text != value:
+            raise RuntimeError(f"Missing or incorrect Maven SCM {field}")
+
+
 def assemble():
     verify_core.verify_repository(core_repository())
     verify_reports(ROOT / "target/test-reports")
@@ -64,6 +82,7 @@ def assemble():
     descriptor = ET.parse(metadata).getroot()
     if descriptor.findtext("{*}artifactId") != MODULE or descriptor.findtext("{*}version") != VERSION:
         raise RuntimeError("Unexpected Scala coordinates")
+    verify_scm(descriptor)
     dependencies = {item.findtext("{*}artifactId") for item in descriptor.findall("{*}dependencies/{*}dependency")
                     if item.findtext("{*}scope") != "test"}
     if dependencies != {"scala3-library_3", "avatcado-jvm-core"}:
